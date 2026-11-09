@@ -82,7 +82,21 @@ services:
     volumes:
       - ../hive/lib/postgresql.jar:/opt/hive/lib/postgresql.jar
       - ../hive/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+  
+  credit-api:
+    build:
+      context: ../../mock_api
+    hostname: credit-api
+    networks: [credit-net]
+    ports: ["8000:8000"]
+    environment:
+      API_KEY: ${API_KEY:-dev-key-change-me}
+      N_ACCOUNTS: "50000"
+    volumes: ["api-data:/data"]
 
 networks:
   credit-net:
     name: credit-net
+
+volumes:
+  api-data:
