@@ -33,6 +33,42 @@ services:
     command: ["yarn", "nodemanager"]
     depends_on: [resourcemanager]
 
+  postgres:
+    image: postgres:16
+    hostname: postgres
+    networks: [credit-net]
+    environment:
+      POSTGRES_DB: metastore_db
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD: ${HIVE_DB_PASSWORD:-localdevonly}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hive -d metastore_db"]
+      interval: 5s
+      retries: 10
+
+  metastore:
+    image: apache/hive:4.0.1
+    hostname: metastore
+    networks: [credit-net]
+    ports: ["9083:9083"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      namenode:
+        condition: service_started
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      SERVICE_OPTS: >-
+        -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
+        -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres:5432/metastore_db
+        -Djavax.jdo.option.ConnectionUserName=hive
+        -Djavax.jdo.option.ConnectionPassword=${HIVE_DB_PASSWORD:-localdevonly}
+        -Dmetastore.warehouse.dir=hdfs://namenode:8020/warehouse
+    volumes:
+      - ../hive/lib/postgresql.jar:/opt/hive/lib/postgresql.jar
+      - ../hive/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml  
+
 networks:
   credit-net:
     name: credit-net
