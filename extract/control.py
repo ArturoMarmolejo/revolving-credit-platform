@@ -30,13 +30,25 @@ class SqliteControl:
         cur.execute(self._q("""INSERT INTO extract_control(source,resource,watermark,run_id,status,started_at)
           VALUES(%s,%s,%s,%s,'RUNNING',%s)
           ON CONFLICT(source,resource) DO UPDATE SET run_id=excluded.run_id, status='RUNNING', started_at=excluded.started_at"""),
-                    (source, resource, DEFAULT_WM, run_id, now()))
+            (source, resource, DEFAULT_WM, run_id, now()))
         self.con.commit()
 
     def finish(self, source, resource, status, watermark, rows, pages, retries):
         cur = self.con.cursor()
         cur.execute(self._q("""UPDATE extract_control SET status=%s, watermark=%s, rows=%s, pages=%s, retries=%s, finished_at=%s
           WHERE source=%s AND resource=%s"""), (status, watermark, rows, pages, retries, now(), source, resource))
+        self.con.commit()
+        
+    def quarantine(self, source, resource, watermark):
+        """Pause a source and roll its watermark back so the data is re-pulled after the fix."""
+        cur = self.con.cursor()
+        cur.execute(self._q("UPDATE extract_control SET quarantine=1, watermark=%s, status='QUARANTINED' WHERE source=%s AND resource=%s"),
+                (watermark, source, resource))
+        self.con.commit()
+
+    def release(self, source, resource):
+        cur = self.con.cursor()
+        cur.execute(self._q("UPDATE extract_control SET quarantine=0, status='READY' WHERE source=%s AND resource=%s"), (source, resource))
         self.con.commit()
 
 
