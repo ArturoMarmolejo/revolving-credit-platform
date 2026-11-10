@@ -42,10 +42,14 @@ services:
     pull_policy: never
     hostname: spark-client
     command: ["sleep", "infinity"]
+    environment:
+      API_URL: http://credit-api:8000
+      API_KEY: ${API_KEY:-dev-key-change-me}
+      CONTROL_DSN: postgresql://hive:${HIVE_DB_PASSWORD:-localdevonly}@postgres:5432/metastore_db
     volumes:
       - ../spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf
       - ../../:/workspace
-    depends_on: [nodemanager, metastore]
+    depends_on: [nodemanager, metastore, credit-api]
 
   postgres:
     image: postgres:13
@@ -73,6 +77,8 @@ services:
     environment:
       SERVICE_NAME: metastore
       DB_DRIVER: postgres
+      IS_RESUME: ${METASTORE_RESUME:-true}
+      SKIP_SCHEMA_INIT: ${METASTORE_RESUME:-true}
       SERVICE_OPTS: >-
         -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
         -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres:5432/metastore_db
