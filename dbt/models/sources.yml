@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: silver
+    schema: silver
+    tables:
+      - name: accounts
+      - name: statements
+      - name: payments
+      - name: payments_logical
+      - name: financing_plans

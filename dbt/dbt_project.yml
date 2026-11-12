@@ -1,0 +1,13 @@
+name: credit_gold
+version: "1.0.0"
+config-version: 2
+profile: credit
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+
+models:
+  credit_gold:
+    +file_format: iceberg
+    +materialized: table

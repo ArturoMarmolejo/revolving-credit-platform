@@ -14,8 +14,9 @@ RUN curl -fsSL -o /opt/spark/jars/iceberg-spark-runtime-3.5_2.12-${ICEBERG_VERSI
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3-pip \
  && rm -rf /var/lib/apt/lists/* \
- && pip3 install --no-cache-dir --break-system-packages psycopg2-binary pytest
+ && pip3 install --no-cache-dir --break-system-packages psycopg2-binary pytest dbt-core dbt-spark
 ENV SPARK_HOME=/opt/spark \
     PATH=/opt/spark/bin:$PATH \
     PYSPARK_PYTHON=python3
+ENV PYTHONPATH=/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
 USER hadoop

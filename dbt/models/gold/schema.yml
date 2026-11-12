@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: fact_payment
+    description: One row per logical payment, with net amount after reversals.
+    columns:
+      - name: logical_payment_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: source('silver', 'accounts')
+                field: account_id
+      - name: final_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["POSTED", "REVERSED", "FAILED"]
+      - name: net_amount
+        data_tests: [not_null]
+
+  - name: fact_credit_account_daily
+    description: One row per account per day with payment activity and the statement period it falls in.
+    columns:
+      - name: account_day_key
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests: [not_null]
+
+  - name: fact_financing_plan
+    description: Promotional financing plans with their state as of the day dbt runs.
+    columns:
+      - name: plan_id
+        data_tests: [unique, not_null]
+      - name: plan_state
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ACTIVE", "EXPIRING_30D", "EXPIRED"]

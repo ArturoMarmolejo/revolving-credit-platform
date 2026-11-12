@@ -32,7 +32,8 @@ def extract_resource(client, sink, control, resource, run_id, source="credit-api
                                   "resource": resource},
                         "payload": body}
             # path keyed by (watermark, cursor): a retried page overwrites itself, never duplicates
-            sink.write(f"{resource}/load_date={load_date}/wm={wm_slug}/page_{key}.json", json.dumps(envelope, separators=(",", ":")) + "\n")            rows += len(body["data"])
+            sink.write(f"{resource}/load_date={load_date}/wm={wm_slug}/page_{key}.json", json.dumps(envelope, separators=(",", ":")) + "\n")
+            rows += len(body["data"])
             pages += 1
             if body["data"]:
                 max_ts = max(max_ts, max(r["updated_at"] for r in body["data"] if r.get("updated_at")))

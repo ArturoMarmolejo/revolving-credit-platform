@@ -7,7 +7,9 @@ data/
 logs/
 .pytest_cache/
 *.jar
-
 derby.log
 metastore_db/
 spark-warehouse/
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
