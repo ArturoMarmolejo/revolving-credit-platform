@@ -4,7 +4,8 @@ import hashlib
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from xmlrpc import client
 
 from extract.client import CreditApiClient
 from extract.control import make_control
@@ -12,19 +13,26 @@ from extract.sinks import make_sink
 
 RESOURCES = ["accounts", "statements", "payments", "financing-plans"]
 
+def shift_back(ts, hours):
+    """Move an ISO timestamp back by `hours`: the lookback window for late-arriving rows."""
+    if not hours or ts < "2000-01-01":        # no lookback, or the initial "start of time" watermark
+        return ts
+    dt = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ") - timedelta(hours=hours)
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-def extract_resource(client, sink, control, resource, run_id, source="credit-api", first=5000):
+def extract_resource(client, sink, control, resource, run_id, source="credit-api", first=5000, lookback_hours=0):
     wm_in, quarantined = control.get(source, resource)
     if quarantined:
         print(f"[{resource}] quarantined, skipping")
         return {"resource": resource, "status": "SKIPPED", "rows": 0}
     control.start(source, resource, run_id)
     load_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    wm_slug = wm_in.replace(":", "").replace("-", "")
+    since = shift_back(wm_in, lookback_hours)
+    wm_slug = since.replace(":", "").replace("-", "")
     rows, pages, max_ts = 0, 0, wm_in
     retries_before = client.retries_used
     try:
-        for cursor, body in client.pages(resource, updated_since=wm_in, first=first):
+        for cursor, body in client.pages(resource, updated_since=since, first=first):
             key = hashlib.sha1((cursor or "first").encode()).hexdigest()[:12]
             envelope = {"_meta": {"ingested_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                                   "source_api": "credit-api", "api_version": body.get("api_version"),
@@ -54,12 +62,13 @@ def main():
     p.add_argument("--control", default=os.getenv("CONTROL_DSN", "/tmp/control.db"))
     p.add_argument("--resources", default=",".join(RESOURCES))
     p.add_argument("--page-size", type=int, default=5000)
+    p.add_argument("--lookback-hours", type=int, default=int(os.getenv("LOOKBACK_HOURS", "24")))
     a = p.parse_args()
     client = CreditApiClient(a.api, os.getenv("API_KEY", "dev-key-change-me"))
     sink, control = make_sink(a.sink), make_control(a.control)
     run_id = uuid.uuid4().hex[:12]
     for r in a.resources.split(","):
-        extract_resource(client, sink, control, r, run_id, first=a.page_size)
+        extract_resource(client, sink, control, r, run_id, first=a.page_size, lookback_hours=a.lookback_hours)
 
 
 if __name__ == "__main__":
