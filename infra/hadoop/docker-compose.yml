@@ -99,6 +99,23 @@ services:
       API_KEY: ${API_KEY:-dev-key-change-me}
       N_ACCOUNTS: "50000"
     volumes: ["api-data:/data"]
+  
+  airflow:
+    build: ../../airflow
+    image: credit-airflow:2.10
+    hostname: airflow
+    user: "0:0"
+    command: standalone
+    ports: ["8080:8080"]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://hive:${HIVE_DB_PASSWORD:-localdevonly}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      SPARK_CLIENT_CONTAINER: credit-hadoop-spark-client-1
+    volumes:
+      - ../../airflow/dags:/opt/airflow/dags
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on: [postgres, spark-client]
+    networks: [credit-net]
 
 networks:
   credit-net:

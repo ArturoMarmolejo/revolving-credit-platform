@@ -20,6 +20,13 @@ models:
                 values: ["POSTED", "REVERSED", "FAILED"]
       - name: net_amount
         data_tests: [not_null]
+      - name: fact_ledger_daily
+        description: Ledger-basis daily totals by market and method (each event booked on its own date). Reconciled against the source ledger.
+        columns:
+        - name: ledger_key
+          data_tests: [unique, not_null]
+        - name: business_date
+          data_tests: [not_null]
 
   - name: fact_credit_account_daily
     description: One row per account per day with payment activity and the statement period it falls in.
