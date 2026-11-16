@@ -1,5 +1,5 @@
 """Daily Revolving Credit pipeline: source tick (simulation) -> extract -> drift check
--> Silver (4 Spark jobs) -> dbt snapshot -> dbt run -> dbt test."""
+-> Silver (4 Spark jobs) -> dbt snapshot -> dbt run -> dbt test -> reconcile vs ledger."""
 from datetime import datetime, timedelta
 
 from airflow import DAG
@@ -51,7 +51,13 @@ with DAG(
     dbt_snapshot = sh("dbt_snapshot", "dbt snapshot", "/workspace/dbt", DBT_ENV)
     dbt_run = sh("dbt_run", "dbt run", "/workspace/dbt", DBT_ENV)
     dbt_test = sh("dbt_test", "dbt test", "/workspace/dbt", DBT_ENV, retries=0)
+    # zero tolerance: any difference vs the ledger fails the run (retrying cannot fix wrong data)
+    reconcile = sh(
+        "reconcile",
+        "spark-submit quality/reconcile.py --days 7",
+        retries=0,
+    )
 
     (source_tick >> extract >> drift_check
      >> silver[0] >> silver[1] >> silver[2] >> silver[3]
-     >> dbt_snapshot >> dbt_run >> dbt_test)
+     >> dbt_snapshot >> dbt_run >> dbt_test >> reconcile)
