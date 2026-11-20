@@ -15,8 +15,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends python3-pip \
  && rm -rf /var/lib/apt/lists/* \
  && pip3 install --no-cache-dir --break-system-packages psycopg2-binary pytest dbt-core dbt-spark
+# Data-quality checks (Step 11): pinned, no [spark] extra because pyspark comes from /opt/spark.
+# The import test fails the build right away if it clashes with dbt.
+RUN pip3 install --no-cache-dir --break-system-packages "great_expectations==1.25.0" "numpy<2" \
+ && python3 -c "import great_expectations, dbt.version; print('GX', great_expectations.__version__)"
 ENV SPARK_HOME=/opt/spark \
     PATH=/opt/spark/bin:$PATH \
     PYSPARK_PYTHON=python3
 ENV PYTHONPATH=/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+ENV GX_ANALYTICS_ENABLED=false
 USER hadoop
