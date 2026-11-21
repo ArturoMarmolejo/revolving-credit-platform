@@ -1,5 +1,6 @@
 """Daily Revolving Credit pipeline: source tick (simulation) -> extract -> drift check
--> Silver (4 Spark jobs) -> dbt snapshot -> dbt run -> dbt test -> reconcile vs ledger."""
+-> Silver (4 Spark jobs) -> expectations (silver) -> dbt snapshot -> dbt run -> dbt test
+-> expectations (gold) -> reconcile vs ledger."""
 from datetime import datetime, timedelta
 
 from airflow import DAG
@@ -57,7 +58,21 @@ with DAG(
         "spark-submit quality/reconcile.py --days 7",
         retries=0,
     )
+    
+    # data-quality gates (Great Expectations): a failed CRITICAL rule fails the run
+    expectations_silver = sh(
+        "expectations_silver",
+        "spark-submit quality/run_expectations.py --layer silver",
+        retries=0,
+    )
+    expectations_gold = sh(
+        "expectations_gold",
+        "spark-submit quality/run_expectations.py --layer gold",
+        retries=0,
+    )
 
     (source_tick >> extract >> drift_check
      >> silver[0] >> silver[1] >> silver[2] >> silver[3]
-     >> dbt_snapshot >> dbt_run >> dbt_test >> reconcile)
+     >> expectations_silver
+     >> dbt_snapshot >> dbt_run >> dbt_test
+     >> expectations_gold >> reconcile)
