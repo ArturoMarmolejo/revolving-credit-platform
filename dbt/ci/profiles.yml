@@ -1,0 +1,10 @@
+# CI only: lets `dbt parse` validate the project without Spark. It never connects anywhere.
+credit:
+  target: ci
+  outputs:
+    ci:
+      type: spark
+      method: thrift
+      schema: gold
+      host: localhost
+      port: 10000

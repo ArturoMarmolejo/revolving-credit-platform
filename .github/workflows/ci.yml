@@ -23,3 +23,38 @@ jobs:
 
       - name: Unit tests
         run: python -m pytest -q
+
+  dbt-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dbt (same versions as the Spark image)
+        run: pip install "dbt-core==1.12.7" "dbt-spark[PyHive]==1.11.0"
+
+      - name: Parse the dbt project (models, tests, refs, macros)
+        run: dbt parse --profiles-dir dbt/ci --project-dir dbt
+
+  dag-import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Airflow 2.10.5 with its constraints file
+        run: >
+          pip install "apache-airflow==2.10.5" docker pytest
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.12.txt"
+
+      - name: Make sure real Airflow is installed (otherwise the tests would just be skipped)
+        run: python -c "import airflow.models"
+
+      - name: DAGs import, task order and retry settings
+        run: python -m pytest -q tests/test_dags.py
