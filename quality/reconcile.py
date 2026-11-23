@@ -11,6 +11,9 @@ import sys
 import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal
+import time
+import urllib.request
+from urllib.error import HTTPError, URLError
 
 API_URL = os.environ.get("CREDIT_API_URL", "http://credit-api:8000")
 API_KEY = os.environ.get("CREDIT_API_KEY", "dev-key-change-me")
@@ -42,13 +45,34 @@ def compare(api_rows, gold_rows):
     return results
 
 
-def fetch_api(day):
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+def with_retries(fn, attempts=5, base=1.0, sleep=time.sleep):
+    """Call fn(); retry transient network or server errors with a growing wait."""
+    for i in range(attempts):
+        try:
+            return fn()
+        except HTTPError as e: # HTTPError is a kind of URLError, so it goes first
+            if e.code not in RETRY_STATUS or i == attempts - 1:
+                raise
+        except URLError:
+            if i == attempts - 1:
+                raise
+        sleep(base * 2 ** i)
+
+
+def _fetch_once(day):
     req = urllib.request.Request(
         f"{API_URL}/ledger/totals?business_date={day}",
         headers={"X-API-Key": API_KEY},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.load(resp)["totals"]
+
+
+def fetch_api(day):
+    return with_retries(lambda: _fetch_once(day))
 
 
 def main():
