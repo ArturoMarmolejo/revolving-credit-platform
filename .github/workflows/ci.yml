@@ -57,4 +57,4 @@ jobs:
         run: python -c "import airflow.models"
 
       - name: DAGs import, task order and retry settings
-        run: python -m pytest -q tests/test_dags.py
+        run: python -m pytest -v -rs tests/test_dags.py
