@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("airflow,models")            # skipped where Airflow is not installed (e.g. the Spark image)
+pytest.importorskip("airflow.models")            # skipped where Airflow is not installed (e.g. the Spark image)
 
 DAG_DIR = Path(__file__).resolve().parents[1] / "airflow" / "dags"
 sys.path.insert(0, str(DAG_DIR))          # so `from credit_tasks import ...` works, as in the container
