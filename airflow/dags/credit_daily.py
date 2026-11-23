@@ -27,7 +27,7 @@ def sh(task_id, cmd, workdir="/workspace", env=None, retries=1):
 with DAG(
     "credit_daily",
     start_date=datetime(2026, 1, 1),
-    schedule=None,            # manual for now; we will set a daily schedule later
+    schedule="0 6 * * *",     # every day at 06:00 UTC
     catchup=False,
     max_active_runs=1,
     default_args={"owner": "arturo", "retries": 1, "retry_delay": timedelta(minutes=1)},
