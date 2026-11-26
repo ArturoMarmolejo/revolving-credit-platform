@@ -23,5 +23,7 @@ ENV SPARK_HOME=/opt/spark \
     PATH=/opt/spark/bin:$PATH \
     PYSPARK_PYTHON=python3
 ENV PYTHONPATH=/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+RUN pip3 install --no-cache-dir --break-system-packages "confluent-kafka==2.6.1" && python3 -c "import confluent_kafka; print('ck', confluent_kafka.version())"
+RUN python3 -c "import urllib.request as u; b='https://repo1.maven.org/maven2/'; [u.urlretrieve(b+p, '/opt/spark/jars/'+p.split('/')[-1]) for p in ['org/apache/spark/spark-sql-kafka-0-10_2.12/3.5.9/spark-sql-kafka-0-10_2.12-3.5.9.jar','org/apache/spark/spark-token-provider-kafka-0-10_2.12/3.5.9/spark-token-provider-kafka-0-10_2.12-3.5.9.jar','org/apache/kafka/kafka-clients/3.4.1/kafka-clients-3.4.1.jar','org/apache/commons/commons-pool2/2.11.1/commons-pool2-2.11.1.jar']]" && ls /opt/spark/jars | grep -E "kafka|pool2"
 ENV GX_ANALYTICS_ENABLED=false
 USER hadoop
