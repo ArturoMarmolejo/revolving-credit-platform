@@ -1,6 +1,7 @@
 """Daily Revolving Credit pipeline: source tick (simulation) -> extract -> drift check
 -> Silver (4 Spark jobs) -> expectations (silver) -> dbt snapshot -> dbt run -> dbt test
--> expectations (gold) -> reconcile vs ledger."""
+-> expectations (gold) -> reconcile vs ledger.
+In parallel: stream_publish -> stream_drain, then reconcile_stream (stream vs batch silver)."""
 from datetime import datetime, timedelta
 
 from airflow import DAG
@@ -70,9 +71,31 @@ with DAG(
         "spark-submit quality/run_expectations.py --layer gold",
         retries=0,
     )
+    
+    # streaming path: publish the day's new payments to Kafka, drain them into the stream table,
+    # then compare with batch silver. The publisher remembers its position, so each run sends only new events.
+    stream_publish = sh(
+        "stream_publish",
+        "python3 -m streaming.producer --since auto --limit 1000000 --rate 0",
+    )
+    stream_drain = sh(
+        "stream_drain",
+        "spark-submit streaming/stream_payments.py --mode once",
+    )
+    # zero tolerance, like the ledger reconcile: a difference between stream and batch fails the run
+    reconcile_stream = sh(
+        "reconcile_stream",
+        "spark-submit quality/reconcile_stream.py",
+        retries=0,
+    )
 
     (source_tick >> extract >> drift_check
      >> silver[0] >> silver[1] >> silver[2] >> silver[3]
      >> expectations_silver
      >> dbt_snapshot >> dbt_run >> dbt_test
      >> expectations_gold >> reconcile)
+    
+    
+    # streaming branch: runs alongside the batch chain, rejoins at the stream-vs-batch check
+    source_tick >> stream_publish >> stream_drain
+    [stream_drain, silver[3]] >> reconcile_stream
