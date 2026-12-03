@@ -2,7 +2,9 @@
 
 Key = payment_id, so every event of one payment goes to the same partition, in order.
 The producer remembers how far it got (saved in the control table), so a daily run
-sends only what is new:
+sends only what is new. Each auto run also re-reads a lookback window before that position,
+because an event can carry an older updated_at than the newest one already sent (for example a
+reversal stamped 2 hours after its payment). Re-sending is harmless: the stream MERGE ignores repeats.
 
   python3 -m streaming.producer --since auto --limit 1000000 --rate 0
   python3 -m streaming.producer --since 2026-11-10T00:00:00Z --limit 2000
@@ -20,12 +22,13 @@ from extract.control import make_control
 
 TOPIC = "payments.events"
 SOURCE, RESOURCE = "kafka-publisher", "payments"
+ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 
 def to_message(record, produced_at=None):
     """Pure function: API record -> (key bytes, value bytes). Easy to unit test."""
     body = dict(record)
-    body["produced_at"] = produced_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body["produced_at"] = produced_at or datetime.now(timezone.utc).strftime(ISO)
     return record["payment_id"].encode(), json.dumps(body, separators=(",", ":")).encode()
 
 
@@ -44,13 +47,24 @@ def resolve_since(arg, saved):
     return saved
 
 
+def with_lookback(position, hours):
+    """Start `hours` before the position, to catch events that arrive with an older updated_at."""
+    return (datetime.strptime(position, ISO) - timedelta(hours=hours)).strftime(ISO)
+
+
 def next_position(newest, hit_limit):
     """Where the next run starts. If we stopped because of --limit, other rows may share
     the same second, so step back 1 second (re-sending is safe: the stream MERGE is idempotent)."""
     if not hit_limit:
         return newest
-    t = datetime.strptime(newest, "%Y-%m-%dT%H:%M:%SZ") - timedelta(seconds=1)
-    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (datetime.strptime(newest, ISO) - timedelta(seconds=1)).strftime(ISO)
+
+
+def forward(candidate, saved):
+    """The saved position only ever moves forward."""
+    if not saved or saved < "2000" or candidate > saved:
+        return candidate
+    return saved
 
 
 def save_position(control, position, rows, pages):
@@ -63,6 +77,8 @@ def main():
     ap.add_argument("--since", default="auto",
                     help="ISO time, or 'auto' = continue from the saved position (default)")
     ap.add_argument("--set-position", help="save this time as the position and exit (one-time seed)")
+    ap.add_argument("--lookback-hours", type=float, default=24,
+                    help="with --since auto, also re-read this many hours before the saved position")
     ap.add_argument("--limit", type=int, default=2000)
     ap.add_argument("--rate", type=float, default=500, help="events per second (0 = no throttle)")
     ap.add_argument("--topic", default=TOPIC)
@@ -76,11 +92,14 @@ def main():
         print(f"[producer] position set to {pos}")
         return
 
+    saved = control.get(SOURCE, RESOURCE)[0]
     try:
-        since = resolve_since(a.since, control.get(SOURCE, RESOURCE)[0])
+        since = resolve_since(a.since, saved)
     except ValueError as e:
         print(f"[producer] {e}")
         sys.exit(2)
+    if a.since == "auto":
+        since = with_lookback(since, a.lookback_hours)
 
     from confluent_kafka import Producer   # imported here so unit tests need no Kafka library
     from extract.client import CreditApiClient
@@ -113,11 +132,11 @@ def main():
             break
     producer.flush(30)
 
-    position = since
+    position = saved or since
     if not errors and newest:
-        position = next_position(newest, hit_limit)
+        position = forward(next_position(newest, hit_limit), saved)
         save_position(control, position, sent, pages)    # moves forward only after success
-    print(f"[producer] sent {sent} events to {a.topic}, delivery errors: {len(errors)}, "
+    print(f"[producer] read from {since}: sent {sent} events to {a.topic}, delivery errors: {len(errors)}, "
           f"position -> {position}")
     sys.exit(1 if errors else 0)
 
