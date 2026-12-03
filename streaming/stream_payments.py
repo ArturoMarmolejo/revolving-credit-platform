@@ -1,7 +1,8 @@
 """Structured Streaming: Kafka payments.events -> credit.silver.payments_stream (Iceberg).
 
-Every micro-batch is validated with the same rules as the batch Silver job, deduplicated, and
-MERGEd by (payment_id, event_type). The MERGE makes replays harmless; the checkpoint on HDFS
+Every micro-batch is validated and shaped by the SAME functions as the batch Silver job
+(check_payments and shape_payments in spark/silver/common.py), then MERGEd by
+(payment_id, event_type). The MERGE makes replays harmless; the checkpoint on HDFS
 makes a restart resume exactly after the last committed batch.
 
 Run:  spark-submit streaming/stream_payments.py --mode once         # drain the topic, then stop
@@ -15,10 +16,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from pyspark.sql import functions as F                      # noqa: E402
 from pyspark.sql.types import LongType, StringType, StructField, StructType  # noqa: E402
-from common import NS, dead_letter, dedupe_latest, get_spark, upsert         # noqa: E402
+from common import (NS, PAYMENT_KEYS, check_payments, dead_letter, get_spark,  # noqa: E402
+                    shape_payments, upsert)
 
 TOPIC = "payments.events"
-TABLE, KEYS = f"{NS}.payments_stream", ["payment_id", "event_type"]
+TABLE, KEYS = f"{NS}.payments_stream", PAYMENT_KEYS
 CHECKPOINT = "hdfs://namenode:8020/checkpoints/payments_stream"
 BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
 
@@ -39,38 +41,12 @@ def process(batch_df, batch_id):
               .drop("produced_at")
               .withColumn("_batch_run_id", F.lit(f"kafka-{batch_id}")))
 
-    # 1. same validation rules as spark/silver/payments.py
-    amt = F.col("amount").cast("decimal(18,2)")
-    known_type = F.coalesce(F.col("event_type").isin("PAYMENT", "REVERSAL"), F.lit(False))
-    checked = parsed.withColumn("_reason",
-        F.when(F.col("payment_id").isNull(), "missing_payment_id")
-         .when(F.col("account_id").isNull(), "missing_account_id")
-         .when(amt.isNull() | (amt <= 0), "missing_or_invalid_amount")
-         .when(~known_type, "unknown_event_type")
-         .when((F.col("event_type") == "REVERSAL") & F.col("reversal_of").isNull(), "reversal_without_original")
-         .when(F.col("updated_at").cast("timestamp").isNull(), "invalid_updated_at"))
+    # 1. the same validation and shaping as spark/silver/payments.py (shared code in common.py)
+    checked = check_payments(parsed)
     good, bad = checked.filter("_reason IS NULL"), checked.filter("_reason IS NOT NULL")
+    silver = shape_payments(good)
 
-    # 2. types, newest version per key inside the batch, derived columns
-    silver = good.select(
-        "payment_id", "account_id", "statement_id", "event_type",
-        amt.alias("amount"), "currency", "method", "status", "reversal_of",
-        F.col("attempt").cast("int").alias("attempt"),
-        F.col("event_ts").cast("timestamp").alias("event_ts"),
-        F.col("updated_at").cast("timestamp").alias("updated_at"),
-        "_ingested_at", "_batch_run_id")
-    silver = dedupe_latest(silver, KEYS)
-    signed = (F.when(F.col("status") != "POSTED", F.lit(0))
-               .when(F.col("event_type") == "REVERSAL", -F.col("amount"))
-               .otherwise(F.col("amount")))
-    logical_id = (F.when((F.col("method") == "AUTOPAY") & F.col("statement_id").isNotNull(),
-                         F.concat_ws(":", F.lit("AP"), F.col("account_id"), F.col("statement_id")))
-                   .when(F.col("event_type") == "REVERSAL", F.col("reversal_of"))
-                   .otherwise(F.col("payment_id")))
-    silver = (silver.withColumn("signed_amount", signed.cast("decimal(18,2)"))
-                    .withColumn("logical_payment_id", logical_id))
-
-    # 3. rejected rows to the shared dead-letter table, the rest MERGEd
+    # 2. rejected rows to the shared dead-letter table, the rest MERGEd
     n_bad = bad.count()
     if n_bad:
         dead_letter(spark, bad, "payments_stream")

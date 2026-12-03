@@ -72,3 +72,44 @@ def dead_letter(spark, bad, resource):
               .select("dl_key", "resource", "reason", "raw", "batch_run_id", "ingested_at", "dead_lettered_at"))
     out.createOrReplaceTempView("dl_src")
     spark.sql(f"MERGE INTO {DEAD} t USING dl_src s ON t.dl_key = s.dl_key WHEN NOT MATCHED THEN INSERT *")
+
+
+
+
+# ---------- payment rules: ONE copy, used by the batch Silver job and by the streaming job ----------
+PAYMENT_KEYS = ["payment_id", "event_type"]
+
+
+def check_payments(df):
+    """Add _reason: the first rule a payment event breaks, or NULL when it is valid."""
+    amt = F.col("amount").cast("decimal(18,2)")
+    known_type = F.coalesce(F.col("event_type").isin("PAYMENT", "REVERSAL"), F.lit(False))
+    return df.withColumn("_reason",
+        F.when(F.col("payment_id").isNull(), "missing_payment_id")
+         .when(F.col("account_id").isNull(), "missing_account_id")
+         .when(amt.isNull() | (amt <= 0), "missing_or_invalid_amount")
+         .when(~known_type, "unknown_event_type")
+         .when((F.col("event_type") == "REVERSAL") & F.col("reversal_of").isNull(), "reversal_without_original")
+         .when(F.col("updated_at").cast("timestamp").isNull(), "invalid_updated_at"))
+
+
+def shape_payments(good):
+    """Valid rows -> Silver shape: proper types, newest version per key, signed amount, logical id."""
+    amt = F.col("amount").cast("decimal(18,2)")
+    silver = good.select(
+        "payment_id", "account_id", "statement_id", "event_type",
+        amt.alias("amount"), "currency", "method", "status", "reversal_of",
+        F.col("attempt").cast("int").alias("attempt"),
+        F.col("event_ts").cast("timestamp").alias("event_ts"),
+        F.col("updated_at").cast("timestamp").alias("updated_at"),
+        "_ingested_at", "_batch_run_id")
+    silver = dedupe_latest(silver, PAYMENT_KEYS)
+    signed = (F.when(F.col("status") != "POSTED", F.lit(0))
+               .when(F.col("event_type") == "REVERSAL", -F.col("amount"))
+               .otherwise(F.col("amount")))
+    logical_id = (F.when((F.col("method") == "AUTOPAY") & F.col("statement_id").isNotNull(),
+                         F.concat_ws(":", F.lit("AP"), F.col("account_id"), F.col("statement_id")))
+                   .when(F.col("event_type") == "REVERSAL", F.col("reversal_of"))
+                   .otherwise(F.col("payment_id")))
+    return (silver.withColumn("signed_amount", signed.cast("decimal(18,2)"))
+                  .withColumn("logical_payment_id", logical_id))
