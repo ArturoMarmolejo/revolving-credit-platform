@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: silver
-    schema: silver
+    schema: "{{ 'credit_silver' if target.type == 'bigquery' else 'silver' }}"
     tables:
       - name: accounts
       - name: statements

@@ -13,7 +13,7 @@ with daily as (
 )
 
 select
-    concat_ws('|', d.account_id, cast(d.activity_date as string))     as account_day_key,
+    concat(d.account_id, '|', cast(d.activity_date as string))        as account_day_key,
     d.*,
     s.statement_id,
     s.closing_balance                                                  as statement_closing_balance,

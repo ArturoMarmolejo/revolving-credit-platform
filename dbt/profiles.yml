@@ -7,3 +7,11 @@ credit:
       schema: gold
       host: NA
       threads: 1
+    bq:
+      type: bigquery
+      method: oauth
+      project: revolving-credit-dev
+      dataset: credit_gold
+      location: us-central1
+      threads: 4
+      maximum_bytes_billed: 2000000000

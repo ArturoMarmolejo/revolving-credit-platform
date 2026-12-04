@@ -2,7 +2,7 @@
 
 {{
     config(
-        target_schema='gold',
+        target_schema=target.schema,
         unique_key='account_id',
         strategy='timestamp',
         updated_at='updated_at',
