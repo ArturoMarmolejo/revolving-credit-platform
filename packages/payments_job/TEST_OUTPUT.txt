@@ -1,0 +1,49 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: /workspace/packages/payments_job
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 40 items
+
+tests/test_cli.py::test_missing_configuration_exits_2_without_starting_spark PASSED [  2%]
+tests/test_cli.py::test_missing_input_exits_3 PASSED                     [  5%]
+tests/test_cli.py::test_too_many_rejected_rows_exits_4 PASSED            [  7%]
+tests/test_cli.py::test_unexpected_error_exits_1 PASSED                  [ 10%]
+tests/test_cli.py::test_success_exits_0_and_logs_json_lines PASSED       [ 12%]
+tests/test_config.py::test_defaults_when_only_required_settings_are_given PASSED [ 15%]
+tests/test_config.py::test_all_settings_are_read_from_the_environment PASSED [ 17%]
+tests/test_config.py::test_missing_required_settings_are_all_reported_together PASSED [ 20%]
+tests/test_config.py::test_blank_value_counts_as_missing PASSED          [ 22%]
+tests/test_config.py::test_invalid_values_are_rejected[PAYMENTS_JOB_MAX_REJECT_RATE-abc] PASSED [ 25%]
+tests/test_config.py::test_invalid_values_are_rejected[PAYMENTS_JOB_MAX_REJECT_RATE-1.5] PASSED [ 27%]
+tests/test_config.py::test_invalid_values_are_rejected[PAYMENTS_JOB_MAX_REJECT_RATE--0.1] PASSED [ 30%]
+tests/test_config.py::test_invalid_values_are_rejected[PAYMENTS_JOB_INPUT_FORMAT-csv] PASSED [ 32%]
+tests/test_config.py::test_invalid_values_are_rejected[PAYMENTS_JOB_LOG_LEVEL-LOUD] PASSED [ 35%]
+tests/test_config.py::test_command_line_overrides_win_and_none_means_not_given PASSED [ 37%]
+tests/test_job.py::test_happy_path_writes_valid_and_rejected_parquet PASSED [ 40%]
+tests/test_job.py::test_running_twice_gives_the_same_result PASSED       [ 42%]
+tests/test_job.py::test_quality_gate_fails_closed_and_keeps_rejected_rows PASSED [ 45%]
+tests/test_job.py::test_input_without_required_columns_is_rejected PASSED [ 47%]
+tests/test_job.py::test_missing_input_path_is_an_input_error PASSED      [ 50%]
+tests/test_job.py::test_input_with_no_rows_is_an_input_error PASSED      [ 52%]
+tests/test_job.py::test_lineage_columns_are_added_when_the_input_has_none PASSED [ 55%]
+tests/test_logging.py::test_json_formatter_includes_message_and_structured_fields PASSED [ 57%]
+tests/test_logging.py::test_log_event_writes_one_json_line_to_stdout PASSED [ 60%]
+tests/test_rules.py::test_valid_row_has_no_reason PASSED                 [ 62%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides0-missing_payment_id] PASSED [ 65%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides1-missing_account_id] PASSED [ 67%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides2-missing_or_invalid_amount] PASSED [ 70%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides3-missing_or_invalid_amount] PASSED [ 72%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides4-missing_or_invalid_amount] PASSED [ 75%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides5-missing_or_invalid_amount] PASSED [ 77%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides6-unknown_event_type] PASSED [ 80%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides7-unknown_event_type] PASSED [ 82%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides8-reversal_without_original] PASSED [ 85%]
+tests/test_rules.py::test_each_bad_row_gets_its_reason_code[overrides9-invalid_updated_at] PASSED [ 87%]
+tests/test_rules.py::test_reversal_is_negative_and_points_to_the_original PASSED [ 90%]
+tests/test_rules.py::test_failed_payment_counts_as_zero PASSED           [ 92%]
+tests/test_rules.py::test_autopay_retries_share_one_logical_id PASSED    [ 95%]
+tests/test_rules.py::test_newest_version_of_an_event_wins PASSED         [ 97%]
+tests/test_rules.py::test_amount_becomes_decimal_with_two_places PASSED  [100%]
+
+============================= 40 passed in 19.91s ==============================
