@@ -58,3 +58,27 @@ jobs:
 
       - name: DAGs import, task order and retry settings
         run: python -m pytest -v -rs tests/test_dags.py
+
+  payments-job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the package with test dependencies
+        run: pip install -e "packages/payments_job[test]" ruff
+
+      - name: Syntax and unused-import check
+        run: ruff check packages/payments_job/src packages/payments_job/tests --select E9,F63,F7,F82,F401,F841
+
+      - name: Package tests (PySpark on a local SparkSession)
+        working-directory: packages/payments_job
+        run: python -m pytest -v
