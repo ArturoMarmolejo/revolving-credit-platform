@@ -21,11 +21,16 @@ class CreditApiClient:
         self.sleep = sleep            # injectable so tests do not really wait
         self.retries_used = 0
 
-    def _get(self, path, params):
+    def _get(self, path, params, body=None):
         query = "&".join(f"{k}={urllib.request.quote(str(v))}" for k, v in params.items() if v is not None)
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         for attempt in range(self.max_retries + 1):
-            req = urllib.request.Request(url, headers={"X-API-Key": self.api_key})
+            headers = {"X-API-Key": self.api_key}
+            data = None
+            if body is not None:                       # a body makes it a POST (used by GraphQL)
+                data = json.dumps(body).encode()
+                headers["Content-Type"] = "application/json"
+            req = urllib.request.Request(url, data=data, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=60) as resp:
                     return json.loads(resp.read())

@@ -165,3 +165,64 @@ def tick(payments: int = 2000, updates: int = 500):
     con.commit()
     con.close()
     return {"day": now.date().isoformat(), "new_payment_events": len(new), "reversals": rev, "accounts_changed": len(ids)}
+
+# ---------------------------------------------------------------------------
+# GraphQL endpoint (payments only). Same data and same paging as the REST route.
+# ---------------------------------------------------------------------------
+from typing import List, Optional  # noqa: E402
+
+import strawberry  # noqa: E402
+from strawberry.fastapi import GraphQLRouter  # noqa: E402
+
+
+@strawberry.type
+class Payment:
+    # Every field is optional on purpose: the source data includes dirty rows
+    # (null ids, bad amounts) and the extractor must receive them like the REST route does.
+    payment_id: Optional[str]
+    account_id: Optional[str]
+    statement_id: Optional[str]
+    event_type: Optional[str]
+    amount: Optional[str]
+    currency: Optional[str]
+    method: Optional[str]
+    status: Optional[str]
+    reversal_of: Optional[str]
+    attempt: Optional[int]
+    event_ts: Optional[str]
+    updated_at: Optional[str]
+
+
+@strawberry.type
+class PageInfo:
+    has_next: bool
+    end_cursor: Optional[str]
+
+
+@strawberry.type
+class PaymentPage:
+    data: List[Payment]
+    page_info: PageInfo
+    api_version: str
+
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def payments(self, updated_since: Optional[str] = None, first: int = 1000,
+                 after: Optional[str] = None) -> PaymentPage:
+        if not 1 <= first <= 5000:
+            raise ValueError("first must be between 1 and 5000")
+        body = list_resource("payments", updated_since, first, after)   # reuse the REST logic
+        rows = []
+        for r in body["data"]:
+            if isinstance(r.get("amount"), int):    # breaking drift sends integer cents
+                raise ValueError("schema contract violated: amount must be a decimal string")
+            rows.append(Payment(**{f: r.get(f) for f in Payment.__annotations__}))
+        info = body["page_info"]
+        return PaymentPage(data=rows, page_info=PageInfo(has_next=info["has_next"], end_cursor=info["end_cursor"]),
+                           api_version=body["api_version"])
+
+
+app.include_router(GraphQLRouter(strawberry.Schema(query=Query)), prefix="/graphql",
+                   dependencies=[Depends(guard)])
