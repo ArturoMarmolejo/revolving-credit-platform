@@ -5,9 +5,9 @@ import json
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from xmlrpc import client
 
 from extract.client import CreditApiClient
+from extract.graphql_client import GraphQLCreditApiClient
 from extract.control import make_control
 from extract.sinks import make_sink
 
@@ -63,8 +63,11 @@ def main():
     p.add_argument("--resources", default=",".join(RESOURCES))
     p.add_argument("--page-size", type=int, default=5000)
     p.add_argument("--lookback-hours", type=int, default=int(os.getenv("LOOKBACK_HOURS", "24")))
+    p.add_argument("--protocol", choices=["rest", "graphql"], default=os.getenv("API_PROTOCOL", "rest"), 
+                   help="graphql serves payments only")
     a = p.parse_args()
-    client = CreditApiClient(a.api, os.getenv("API_KEY", "dev-key-change-me"))
+    client_cls = GraphQLCreditApiClient if a.protocol == "graphql" else CreditApiClient
+    client = client_cls(a.api, os.getenv("API_KEY", "dev-key-change-me"))
     sink, control = make_sink(a.sink), make_control(a.control)
     run_id = uuid.uuid4().hex[:12]
     for r in a.resources.split(","):
