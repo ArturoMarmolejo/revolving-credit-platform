@@ -1,0 +1,79 @@
+{
+  "title": "Revolving Credit pipeline",
+  "uid": "credit-pipeline",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Exporter / Postgres",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "targets": [{ "refId": "A", "expr": "credit_exporter_up", "instant": true }],
+      "fieldConfig": { "defaults": {
+        "mappings": [{ "type": "value", "options": {
+          "0": { "text": "DOWN", "color": "red" },
+          "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Failed tasks (latest run)",
+      "gridPos": { "x": 6, "y": 0, "w": 9, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "targets": [{ "refId": "A", "expr": "count(credit_task_success == 0) or vector(0)", "instant": true }],
+      "fieldConfig": { "defaults": {
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "red", "value": 1 }] } } }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Quarantined resources",
+      "gridPos": { "x": 15, "y": 0, "w": 9, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "targets": [{ "refId": "A", "expr": "sum(credit_extract_quarantined)", "instant": true }],
+      "fieldConfig": { "defaults": {
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "red", "value": 1 }] } } }
+    },
+    {
+      "id": 4, "type": "bargauge", "title": "Task duration, latest run (seconds)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 12 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "options": { "orientation": "horizontal", "displayMode": "gradient" },
+      "targets": [{ "refId": "A", "expr": "sort_desc(credit_task_duration_seconds)",
+                    "legendFormat": "{{task_id}}", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } }
+    },
+    {
+      "id": 5, "type": "bargauge", "title": "DAG run duration, last 14 runs (seconds)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 12 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "options": { "orientation": "horizontal", "displayMode": "gradient" },
+      "targets": [{ "refId": "A", "expr": "credit_dag_run_duration_seconds",
+                    "legendFormat": "{{run_date}}", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 },
+        "overrides": [] }
+    },
+    {
+      "id": 6, "type": "table", "title": "Last extract per resource",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "targets": [
+        { "refId": "A", "expr": "credit_extract_rows", "format": "table", "instant": true },
+        { "refId": "B", "expr": "credit_extract_pages", "format": "table", "instant": true },
+        { "refId": "C", "expr": "credit_extract_retries", "format": "table", "instant": true },
+        { "refId": "D", "expr": "credit_extract_success", "format": "table", "instant": true },
+        { "refId": "E", "expr": "(time() - credit_extract_finished_timestamp_seconds) / 3600", "format": "table", "instant": true }
+      ],
+      "transformations": [
+        { "id": "organize", "options": {
+          "excludeByName": { "__name__": true, "Time": true } } },
+        { "id": "merge", "options": {} },
+        { "id": "organize", "options": {
+          "excludeByName": { "job": true, "instance": true },
+          "renameByName": {
+            "Value #A": "rows", "Value #B": "pages", "Value #C": "retries",
+            "Value #D": "success (1=yes)", "Value #E": "hours since finish" } } }
+      ]
+    }
+  ]
+}

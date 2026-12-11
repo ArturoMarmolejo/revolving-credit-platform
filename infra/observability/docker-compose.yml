@@ -1,0 +1,36 @@
+name: credit-observability
+
+services:
+  exporter:
+    build: ./exporter
+    environment:
+      HIVE_DB_PASSWORD: ${HIVE_DB_PASSWORD:-localdevonly}
+    ports:
+      - "9108:9108"
+    networks: [credit-net]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on: [exporter]
+    networks: [credit-net]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-localdevonly}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+    networks: [credit-net]
+
+networks:
+  credit-net:
+    external: true
+    name: credit-net
