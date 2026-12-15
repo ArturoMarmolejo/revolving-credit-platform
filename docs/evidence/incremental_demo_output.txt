@@ -1,0 +1,8 @@
+[demo] mode: created
+[demo] 1 first load: rows=3 keys=3 checksum=-1553433903670572090 status={'P1': 'POSTED', 'P2': 'PENDING', 'P3': 'POSTED'}
+[demo] 2 same day run twice: rows=3 keys=3 checksum=-1553433903670572090 status={'P1': 'POSTED', 'P2': 'PENDING', 'P3': 'POSTED'}
+[demo] 3 updated record: rows=3 keys=3 checksum=7227416702771651643 status={'P1': 'POSTED', 'P2': 'POSTED', 'P3': 'POSTED'}
+[demo] 4 stale late record: rows=3 keys=3 checksum=7227416702771651643 status={'P1': 'POSTED', 'P2': 'POSTED', 'P3': 'POSTED'}
+[demo] 5 new late record: rows=4 keys=4 checksum=-8288742124419574282 status={'P1': 'POSTED', 'P2': 'POSTED', 'P3': 'POSTED', 'P4': 'POSTED'}
+[demo] 6 full replay, other order: rows=4 keys=4 checksum=-8288742124419574282 status={'P1': 'POSTED', 'P2': 'POSTED', 'P3': 'POSTED', 'P4': 'POSTED'}
+[demo] ALL CHECKS PASSED

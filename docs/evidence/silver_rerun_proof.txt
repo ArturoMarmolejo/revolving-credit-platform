@@ -1,0 +1,23 @@
+== A. before any rerun
++---------+-------------+--------------------+
+|row_count|distinct_keys|checksum            |
++---------+-------------+--------------------+
+|574316   |574316       |-6170020128021754504|
++---------+-------------+--------------------+
+== running spark/silver/payments.py (run 1)
+   finished OK
+== B. after run 1
++---------+-------------+--------------------+
+|row_count|distinct_keys|checksum            |
++---------+-------------+--------------------+
+|574316   |574316       |-6170020128021754504|
++---------+-------------+--------------------+
+== running spark/silver/payments.py (run 2, same Bronze input)
+   finished OK
+== C. after run 2 (must equal B)
++---------+-------------+--------------------+
+|row_count|distinct_keys|checksum            |
++---------+-------------+--------------------+
+|574316   |574316       |-6170020128021754504|
++---------+-------------+--------------------+
+RESULT: run 2 is identical to run 1 (rows, keys and checksum): the job is idempotent
