@@ -1,0 +1,11 @@
+groups:
+  - name: credit-pipeline
+    rules:
+      - alert: CreditExtractStale
+        expr: time() - credit_extract_finished_timestamp_seconds{source="credit-api"} > 30 * 3600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No extract of {{ $labels.resource }} in over 30 hours"
+          description: "The last extract of {{ $labels.resource }} finished {{ $value | humanizeDuration }} ago. The daily DAG runs at 06:00 UTC."
